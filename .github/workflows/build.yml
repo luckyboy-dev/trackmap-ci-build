@@ -1,0 +1,36 @@
+name: Build TrackMap (encrypted source)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Decrypt source archive
+        env:
+          SRC_KEY_HEX: ${{ secrets.SRC_KEY_HEX }}
+          SRC_IV_HEX: ${{ secrets.SRC_IV_HEX }}
+        run: |
+          set -e
+          openssl enc -d -aes-256-cbc -K "$SRC_KEY_HEX" -iv "$SRC_IV_HEX" -in src.tar.gz.enc -out /tmp/src.tar.gz
+          mkdir -p /tmp/tm_src
+          tar -xzf /tmp/src.tar.gz -C /tmp/tm_src
+          ls -la /tmp/tm_src
+
+      - name: Build IPA
+        run: python3 /tmp/tm_src/build_trackmap.py
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrackMap-IPA
+          path: dist/TrackMap_adhoc.ipa
+          if-no-files-found: error
+          retention-days: 7
